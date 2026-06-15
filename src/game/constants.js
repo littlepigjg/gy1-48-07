@@ -149,3 +149,262 @@ export const TELEPORT_COST_BASE = 30;
 export const TELEPORT_COST_PER_100M = 20;
 export const TELEPORT_DURATION = 2.5;
 export const TELEPORT_COOLDOWN = 5;
+
+export const TEMP_EQUIPMENT_TYPES = {
+  DRILL: 'drill',
+  SUIT: 'suit',
+  ENGINE: 'engine',
+  SHIELD: 'shield',
+  LIGHT: 'light'
+};
+
+export const TEMP_EQUIPMENT_DURABILITY_TYPE = {
+  USES: 'uses',
+  TIME: 'time'
+};
+
+export const TEMP_EQUIPMENT_DEFS = {
+  iron_drill: {
+    id: 'iron_drill',
+    name: '铁制钻头',
+    icon: '⛏️',
+    type: TEMP_EQUIPMENT_TYPES.DRILL,
+    durabilityType: TEMP_EQUIPMENT_DURABILITY_TYPE.USES,
+    durability: 50,
+    description: '挖掘速度+50%，可挖更硬矿石，使用50次',
+    color: '#B87333',
+    effects: { drillPowerBonus: 2, digSpeedMultiplier: 1.5 },
+    tier: 1,
+    unlockDepth: 0
+  },
+  gold_drill: {
+    id: 'gold_drill',
+    name: '黄金钻头',
+    icon: '💎',
+    type: TEMP_EQUIPMENT_TYPES.DRILL,
+    durabilityType: TEMP_EQUIPMENT_DURABILITY_TYPE.USES,
+    durability: 80,
+    description: '挖掘速度+100%，大幅提升钻探能力，使用80次',
+    color: '#FFD700',
+    effects: { drillPowerBonus: 3, digSpeedMultiplier: 2 },
+    tier: 2,
+    unlockDepth: 50
+  },
+  diamond_drill: {
+    id: 'diamond_drill',
+    name: '钻石钻头',
+    icon: '💠',
+    type: TEMP_EQUIPMENT_TYPES.DRILL,
+    durabilityType: TEMP_EQUIPMENT_DURABILITY_TYPE.USES,
+    durability: 120,
+    description: '终极钻头！挖掘速度+200%，可挖任何矿石，使用120次',
+    color: '#00CED1',
+    effects: { drillPowerBonus: 5, digSpeedMultiplier: 3 },
+    tier: 3,
+    unlockDepth: 150
+  },
+  radiation_suit: {
+    id: 'radiation_suit',
+    name: '辐射防护服',
+    icon: '☢️',
+    type: TEMP_EQUIPMENT_TYPES.SUIT,
+    durabilityType: TEMP_EQUIPMENT_DURABILITY_TYPE.TIME,
+    durability: 120,
+    description: '免疫毒气、减少80%过热伤害，持续120秒',
+    color: '#7CFC00',
+    effects: { poisonImmune: true, heatDamageReduction: 0.8 },
+    tier: 2,
+    unlockDepth: 80
+  },
+  heat_suit: {
+    id: 'heat_suit',
+    name: '耐热装甲',
+    icon: '🔥',
+    type: TEMP_EQUIPMENT_TYPES.SUIT,
+    durabilityType: TEMP_EQUIPMENT_DURABILITY_TYPE.TIME,
+    durability: 90,
+    description: '完全免疫熔岩伤害，减少50%伤害，持续90秒',
+    color: '#FF4500',
+    effects: { lavaImmune: true, damageReductionBonus: 0.5 },
+    tier: 2,
+    unlockDepth: 100
+  },
+  nano_suit: {
+    id: 'nano_suit',
+    name: '纳米战斗服',
+    icon: '🛡️',
+    type: TEMP_EQUIPMENT_TYPES.SUIT,
+    durabilityType: TEMP_EQUIPMENT_DURABILITY_TYPE.TIME,
+    durability: 180,
+    description: '全面防护！免疫伤害+毒气+熔岩，持续180秒',
+    color: '#9B59B6',
+    effects: { poisonImmune: true, lavaImmune: true, damageReductionBonus: 0.9 },
+    tier: 3,
+    unlockDepth: 200
+  },
+  turbo_engine: {
+    id: 'turbo_engine',
+    name: '涡轮引擎',
+    icon: '🚀',
+    type: TEMP_EQUIPMENT_TYPES.ENGINE,
+    durabilityType: TEMP_EQUIPMENT_DURABILITY_TYPE.TIME,
+    durability: 60,
+    description: '移动速度+100%，燃料消耗-50%，持续60秒',
+    color: '#3498DB',
+    effects: { speedMultiplier: 2, fuelConsumptionMultiplier: 0.5 },
+    tier: 1,
+    unlockDepth: 20
+  },
+  hyper_engine: {
+    id: 'hyper_engine',
+    name: '超光速引擎',
+    icon: '⚡',
+    type: TEMP_EQUIPMENT_TYPES.ENGINE,
+    durabilityType: TEMP_EQUIPMENT_DURABILITY_TYPE.TIME,
+    durability: 45,
+    description: '极速模式！移动速度+200%，零燃料消耗，持续45秒',
+    color: '#E91E63',
+    effects: { speedMultiplier: 3, fuelConsumptionMultiplier: 0 },
+    tier: 3,
+    unlockDepth: 180
+  },
+  energy_shield: {
+    id: 'energy_shield',
+    name: '能量护盾',
+    icon: '🔮',
+    type: TEMP_EQUIPMENT_TYPES.SHIELD,
+    durabilityType: TEMP_EQUIPMENT_DURABILITY_TYPE.USES,
+    durability: 10,
+    description: '下次受到伤害时完全抵消，可用10次',
+    color: '#00BCD4',
+    effects: { shieldCharges: 10 },
+    tier: 2,
+    unlockDepth: 60
+  },
+  divine_shield: {
+    id: 'divine_shield',
+    name: '神圣护盾',
+    icon: '✨',
+    type: TEMP_EQUIPMENT_TYPES.SHIELD,
+    durabilityType: TEMP_EQUIPMENT_DURABILITY_TYPE.TIME,
+    durability: 30,
+    description: '无敌模式！完全免疫所有伤害，持续30秒',
+    color: '#FFD700',
+    effects: { invincibility: true },
+    tier: 3,
+    unlockDepth: 250
+  },
+  miner_lamp: {
+    id: 'miner_lamp',
+    name: '矿工头灯',
+    icon: '🔦',
+    type: TEMP_EQUIPMENT_TYPES.LIGHT,
+    durabilityType: TEMP_EQUIPMENT_DURABILITY_TYPE.TIME,
+    durability: 180,
+    description: '扩大视野范围+50%，持续180秒',
+    color: '#FFFF00',
+    effects: { lightRadiusMultiplier: 1.5 },
+    tier: 1,
+    unlockDepth: 10
+  },
+  sun_lamp: {
+    id: 'sun_lamp',
+    name: '太阳灯塔',
+    icon: '☀️',
+    type: TEMP_EQUIPMENT_TYPES.LIGHT,
+    durabilityType: TEMP_EQUIPMENT_DURABILITY_TYPE.TIME,
+    durability: 120,
+    description: '完全照亮周围区域，无黑暗，持续120秒',
+    color: '#FFA500',
+    effects: { lightRadiusMultiplier: 999 },
+    tier: 2,
+    unlockDepth: 120
+  }
+};
+
+export const FORGE_RECIPES = {
+  iron_drill: {
+    equipmentId: 'iron_drill',
+    materials: { iron: 5, coal: 3 },
+    goldCost: 100,
+    discovered: true
+  },
+  gold_drill: {
+    equipmentId: 'gold_drill',
+    materials: { gold: 5, iron: 8, coal: 5 },
+    goldCost: 300,
+    discovered: false,
+    discoverDepth: 50
+  },
+  diamond_drill: {
+    equipmentId: 'diamond_drill',
+    materials: { diamond: 3, ruby: 2, gold: 5 },
+    goldCost: 1000,
+    discovered: false,
+    discoverDepth: 150
+  },
+  radiation_suit: {
+    equipmentId: 'radiation_suit',
+    materials: { emerald: 3, iron: 6, coal: 4 },
+    goldCost: 400,
+    discovered: false,
+    discoverDepth: 80
+  },
+  heat_suit: {
+    equipmentId: 'heat_suit',
+    materials: { ruby: 3, gold: 4, iron: 8 },
+    goldCost: 500,
+    discovered: false,
+    discoverDepth: 100
+  },
+  nano_suit: {
+    equipmentId: 'nano_suit',
+    materials: { diamond: 5, emerald: 5, ruby: 5, gold: 10 },
+    goldCost: 2000,
+    discovered: false,
+    discoverDepth: 200
+  },
+  turbo_engine: {
+    equipmentId: 'turbo_engine',
+    materials: { iron: 4, coal: 6, gold: 2 },
+    goldCost: 200,
+    discovered: false,
+    discoverDepth: 20
+  },
+  hyper_engine: {
+    equipmentId: 'hyper_engine',
+    materials: { diamond: 4, emerald: 3, ruby: 3 },
+    goldCost: 1500,
+    discovered: false,
+    discoverDepth: 180
+  },
+  energy_shield: {
+    equipmentId: 'energy_shield',
+    materials: { emerald: 4, gold: 3 },
+    goldCost: 350,
+    discovered: false,
+    discoverDepth: 60
+  },
+  divine_shield: {
+    equipmentId: 'divine_shield',
+    materials: { diamond: 8, ruby: 6, gold: 15 },
+    goldCost: 2500,
+    discovered: false,
+    discoverDepth: 250
+  },
+  miner_lamp: {
+    equipmentId: 'miner_lamp',
+    materials: { coal: 5, iron: 2 },
+    goldCost: 80,
+    discovered: true
+  },
+  sun_lamp: {
+    equipmentId: 'sun_lamp',
+    materials: { gold: 8, ruby: 2, emerald: 2 },
+    goldCost: 600,
+    discovered: false,
+    discoverDepth: 120
+  }
+};
+
+export const RECIPE_DISCOVERY_CHANCE = 0.015;

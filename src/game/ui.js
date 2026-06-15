@@ -1,4 +1,4 @@
-import { ORE_PRICES, ORE_NAMES, UPGRADE_DEFS, TILE_SIZE, SURFACE_Y, DEPTH_BONUS_MULTIPLIER } from './constants.js';
+import { ORE_PRICES, ORE_NAMES, UPGRADE_DEFS, TILE_SIZE, SURFACE_Y, DEPTH_BONUS_MULTIPLIER, TEMP_EQUIPMENT_DURABILITY_TYPE } from './constants.js';
 
 export class UIManager {
   constructor(game) {
@@ -6,11 +6,18 @@ export class UIManager {
     this.warningTimeout = null;
     this.setupShopButtons();
     this.setupTeleportButton();
+    this.setupForgeButtons();
   }
 
   setupTeleportButton() {
     document.getElementById('teleportBtn').addEventListener('click', () => {
       this.game.tryTeleport();
+    });
+  }
+
+  setupForgeButtons() {
+    document.getElementById('closeForgeBtn').addEventListener('click', () => {
+      this.closeForge();
     });
   }
 
@@ -96,7 +103,39 @@ export class UIManager {
     document.getElementById('oreRuby').textContent = p.cargo.ruby;
 
     this.updateTeleportUI();
+    this.updateTempEquipHUD();
     this.checkWarnings();
+  }
+
+  updateTempEquipHUD() {
+    const p = this.game.player;
+    const listEl = document.getElementById('tempEquipList');
+    const activeEquip = p.getActiveEquipment ? p.getActiveEquipment() : [];
+
+    if (activeEquip.length === 0) {
+      listEl.innerHTML = '<div class="text-gray-500">无激活装备</div>';
+      return;
+    }
+
+    listEl.innerHTML = '';
+    for (const equip of activeEquip) {
+      const div = document.createElement('div');
+      div.className = 'flex items-center gap-2';
+      let durabilityText = '';
+
+      if (equip.durabilityType === TEMP_EQUIPMENT_DURABILITY_TYPE.TIME) {
+        durabilityText = `${Math.ceil(equip.remainingDurability)}s`;
+      } else {
+        durabilityText = `${equip.remainingDurability}/${equip.durability}次`;
+      }
+
+      div.innerHTML = `
+        <span style="color: ${equip.color || '#fff'}">${equip.icon}</span>
+        <span class="text-gray-200">${equip.name}</span>
+        <span class="text-yellow-400">${durabilityText}</span>
+      `;
+      listEl.appendChild(div);
+    }
   }
 
   updateTeleportUI() {
@@ -201,6 +240,143 @@ export class UIManager {
 
   isShopOpen() {
     return !document.getElementById('shopMenu').classList.contains('hidden');
+  }
+
+  openForge() {
+    if (!this.game.player.isOnSurface()) {
+      this.showWarning('需要返回地面才能使用锻造台！', 1500);
+      return false;
+    }
+    if (this.isShopOpen()) this.closeShop();
+    this.updateForge();
+    document.getElementById('forgeMenu').classList.remove('hidden');
+    document.getElementById('forgeMenu').classList.add('flex');
+    this.game.paused = true;
+    return true;
+  }
+
+  closeForge() {
+    document.getElementById('forgeMenu').classList.add('hidden');
+    document.getElementById('forgeMenu').classList.remove('flex');
+    this.game.paused = false;
+  }
+
+  isForgeOpen() {
+    return !document.getElementById('forgeMenu').classList.contains('hidden');
+  }
+
+  updateForge() {
+    const p = this.game.player;
+    const forge = this.game.forge;
+    document.getElementById('forgeGold').textContent = Math.floor(p.gold);
+
+    const materialsEl = document.getElementById('forgeMaterials');
+    materialsEl.innerHTML = '';
+    for (const [type, count] of Object.entries(p.cargo)) {
+      const div = document.createElement('div');
+      div.className = 'text-center bg-black/30 rounded p-2 border border-orange-900';
+      div.innerHTML = `
+        <div class="text-lg">${this.getOreIcon(type)}</div>
+        <div class="text-gray-300 text-xs">${ORE_NAMES[type]}</div>
+        <div class="text-yellow-400 font-bold">${count}</div>
+      `;
+      materialsEl.appendChild(div);
+    }
+    if (materialsEl.children.length === 0) {
+      materialsEl.innerHTML = '<div class="col-span-6 text-center text-gray-500 py-2">没有材料</div>';
+    }
+
+    const recipeEl = document.getElementById('recipeArea');
+    recipeEl.innerHTML = '';
+    const recipes = forge.getDiscoveredRecipes();
+
+    if (recipes.length === 0) {
+      recipeEl.innerHTML = '<div class="col-span-2 text-center text-gray-500 py-4">暂未发现任何配方，深入地下探索吧！</div>';
+    } else {
+      for (const recipe of recipes) {
+        const check = forge.canCraft(recipe.id, p);
+        const canCraft = check.canCraft;
+        const equip = recipe.equipment;
+
+        const materialsHTML = Object.entries(recipe.materials).map(([mat, amt]) => {
+          const hasEnough = (p.cargo[mat] || 0) >= amt;
+          return `<span class="${hasEnough ? 'text-green-400' : 'text-red-400'}">${this.getOreIcon(mat)}${amt}</span>`;
+        }).join(' ');
+
+        const tierColors = ['border-gray-600', 'border-green-600', 'border-purple-600'];
+        const tierBgColors = ['bg-gray-800/50', 'bg-green-900/30', 'bg-purple-900/30'];
+
+        const div = document.createElement('div');
+        div.className = `rounded p-3 border-2 ${tierColors[equip.tier - 1] || tierColors[0]} ${tierBgColors[equip.tier - 1] || tierBgColors[0]}`;
+        div.innerHTML = `
+          <div class="flex justify-between items-center mb-1">
+            <span class="font-bold" style="color: ${equip.color}">${equip.icon} ${equip.name}</span>
+            <span class="text-xs text-gray-400">T${equip.tier}</span>
+          </div>
+          <div class="text-xs text-gray-400 mb-2">${equip.description}</div>
+          <div class="text-xs mb-2">材料: ${materialsHTML}</div>
+          <div class="flex justify-between items-center">
+            <span class="text-yellow-400 text-xs">💰$${recipe.goldCost}</span>
+            <button class="py-1 px-3 rounded text-xs font-bold transition-all ${
+              canCraft ? 'bg-orange-600 hover:bg-orange-500 text-white border border-orange-400' :
+              'bg-gray-700 text-gray-500 cursor-not-allowed border border-gray-600'
+            }" ${canCraft ? `data-craft="${recipe.id}"` : 'disabled'}>
+              ${canCraft ? '锻造' : check.reason || '无法锻造'}
+            </button>
+          </div>
+        `;
+        recipeEl.appendChild(div);
+      }
+
+      recipeEl.querySelectorAll('button[data-craft]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const recipeId = btn.dataset.craft;
+          const result = forge.craft(recipeId, p);
+          if (result.canCraft) {
+            this.showWarning(`✨ 成功锻造 ${result.equipment.icon} ${result.equipment.name}！`, 2000, 'text-orange-300');
+            this.updateForge();
+          } else {
+            this.showWarning(`锻造失败: ${result.reason}`, 1500);
+          }
+        });
+      });
+    }
+
+    const inventoryEl = document.getElementById('forgeInventory');
+    inventoryEl.innerHTML = '';
+    const inventory = forge.getInventory();
+
+    if (inventory.length === 0) {
+      inventoryEl.innerHTML = '<div class="text-gray-500 text-center py-2">暂无装备</div>';
+    } else {
+      for (const item of inventory) {
+        const div = document.createElement('div');
+        div.className = 'bg-black/30 rounded p-2 border border-orange-800';
+        div.innerHTML = `
+          <div class="flex justify-between items-center">
+            <span style="color: ${item.color}">${item.icon} ${item.name}</span>
+            <span class="text-yellow-400">x${item.count}</span>
+          </div>
+          <button class="mt-2 w-full py-1 px-2 rounded text-xs font-bold bg-green-700 hover:bg-green-600 text-white border border-green-500 transition-all" data-use="${item.id}">
+            使用装备
+          </button>
+        `;
+        inventoryEl.appendChild(div);
+      }
+
+      inventoryEl.querySelectorAll('button[data-use]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const equipId = btn.dataset.use;
+          const result = forge.useEquipment(equipId, p);
+          if (result.success) {
+            this.showWarning(`⚡ 激活 ${result.equipment.icon} ${result.equipment.name}！`, 2000, 'text-green-300');
+            this.updateForge();
+          } else {
+            this.showWarning(`使用失败: ${result.reason}`, 1500);
+          }
+        });
+      });
+    }
   }
 
   updateShop() {

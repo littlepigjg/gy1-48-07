@@ -7,6 +7,7 @@ import { UIManager } from './ui.js';
 import { ParticleSystem } from './particles.js';
 import { HazardManager } from './hazards.js';
 import { TeleportSystem } from './teleport.js';
+import { ForgeSystem } from './forge.js';
 
 export class Game {
   constructor(canvas) {
@@ -37,6 +38,7 @@ export class Game {
     this.particles = new ParticleSystem();
     this.hazards = new HazardManager();
     this.teleport = new TeleportSystem();
+    this.forge = new ForgeSystem();
     this.collapseTimer = 0;
 
     this.baseBuildingX = Math.floor(WORLD_WIDTH / 2) - 3;
@@ -71,6 +73,7 @@ export class Game {
     this.particles.clear();
     this.hazards.clear();
     this.teleport = new TeleportSystem();
+    this.forge = new ForgeSystem();
     this.stats = { blocksDug: 0, enemiesKilled: 0 };
     this.collapseTimer = 0;
   }
@@ -118,9 +121,20 @@ export class Game {
         case 'T':
           this.tryTeleport();
           break;
+        case 'f':
+        case 'F':
+          if (this.ui.isForgeOpen()) {
+            this.ui.closeForge();
+          } else {
+            this.ui.openForge();
+          }
+          e.preventDefault();
+          break;
         case 'Escape':
           if (this.ui.isShopOpen()) {
             this.ui.closeShop();
+          } else if (this.ui.isForgeOpen()) {
+            this.ui.closeForge();
           } else {
             this.ui.openShop();
           }
@@ -231,6 +245,19 @@ export class Game {
       this.player.update(dt, this.world, this.input);
     }
 
+    const expiredEquip = this.player.updateTempEquipment(dt);
+    for (const equip of expiredEquip) {
+      this.ui.showWarning(`⏱️ ${equip.icon} ${equip.name} 已失效`, 1500, 'text-orange-400');
+    }
+
+    const depth = Math.max(0, this.player.tileY - SURFACE_Y);
+    if (depth > 0 && this.stats.blocksDug % 20 === 0) {
+      const discoveries = this.forge.tryDiscoverRecipe(depth);
+      for (const d of discoveries) {
+        this.ui.showWarning(`📜 发现新配方: ${d.equipment.icon} ${d.equipment.name}！`, 3000, 'text-yellow-300');
+      }
+    }
+
     this.teleport.update(dt, this.player, this.world, this.particles, (cost) => {
       this.ui.showWarning(`✨ 传送成功！消耗 $${cost}`, 2000, 'text-cyan-300');
       this.particles.spawnCircle(this.player.x, this.player.y, '#FFD700', 25, 5);
@@ -243,7 +270,7 @@ export class Game {
     this.updateBullets(dt);
     this.particles.update(dt);
     this.hazards.update(dt, this.world, this.player, (type, damage) => {
-      if (type === 'poison') {
+      if (type === 'poison' && !this.player.isPoisonImmune()) {
         this.player.takeDamage(damage);
         if (Math.random() < 0.2) {
           this.particles.spawnTrail(this.player.x, this.player.y, '#7CFC00');
@@ -260,7 +287,9 @@ export class Game {
     if (!this.input.dig || this.teleport.isTeleporting()) return;
 
     const target = this.player.getDigTarget();
-    const result = this.world.digTile(target.x, target.y, this.player.drillPower);
+    const effectiveDrillPower = this.player.getEffectiveDrillPower();
+    const digSpeedMultiplier = this.player.getTempEffects().digSpeedMultiplier || 1;
+    const result = this.world.digTile(target.x, target.y, effectiveDrillPower * digSpeedMultiplier);
 
     if (result.success) {
       if (result.damaged) {
@@ -276,6 +305,11 @@ export class Game {
       if (result.broke) {
         this.stats.blocksDug++;
         this.renderer.shake(1, 0.1);
+
+        const drillResult = this.player.consumeDrillUse();
+        if (drillResult.justExpired) {
+          this.ui.showWarning(`💥 ${drillResult.expired.icon} ${drillResult.expired.name} 已耗尽！`, 2000, 'text-orange-400');
+        }
 
         if (result.ore) {
           if (this.player.addOre(result.ore)) {

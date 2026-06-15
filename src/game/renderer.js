@@ -162,6 +162,21 @@ export class Renderer {
     this.ctx.shadowBlur = 4;
     this.ctx.fillText('🏭 采矿基地', baseScreenX + TILE_SIZE * 3, baseScreenY - TILE_SIZE * 0.3);
     this.ctx.shadowBlur = 0;
+
+    const forgeX = baseScreenX + TILE_SIZE * 0.3;
+    const forgeY = baseScreenY + TILE_SIZE * 0.8;
+    const forgeGlow = 0.5 + Math.sin(time * 4) * 0.3;
+    this.ctx.shadowColor = '#FF6600';
+    this.ctx.shadowBlur = 15 * forgeGlow;
+    this.ctx.fillStyle = '#8B0000';
+    this.ctx.fillRect(forgeX, forgeY, TILE_SIZE * 1.2, TILE_SIZE * 1.5);
+    this.ctx.fillStyle = `rgba(255, ${100 + Math.sin(time * 5) * 50}, 0, ${forgeGlow})`;
+    this.ctx.fillRect(forgeX + 8, forgeY + 8, TILE_SIZE * 1.2 - 16, TILE_SIZE * 0.8);
+    this.ctx.shadowBlur = 0;
+    this.ctx.fillStyle = '#FFD700';
+    this.ctx.font = 'bold 24px sans-serif';
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('🔨', forgeX + TILE_SIZE * 0.6, forgeY + TILE_SIZE * 1.2);
   }
 
   renderBaseArrow(baseBuildingX, player) {
@@ -343,6 +358,34 @@ export class Renderer {
       }
 
       this.ctx.globalAlpha = 0.5 + Math.sin(time * 15) * 0.3;
+    }
+
+    const activeEquip = player.getActiveEquipment ? player.getActiveEquipment() : [];
+    for (const equip of activeEquip) {
+      if (equip.color) {
+        const glowIntensity = 0.2 + Math.sin(time * 3) * 0.1;
+        const glowSize = size * 1.3 + Math.sin(time * 2) * 5;
+        const gradient = this.ctx.createRadialGradient(
+          screen.x, screen.y, 0,
+          screen.x, screen.y, glowSize
+        );
+        gradient.addColorStop(0, this.hexToRgba(equip.color, glowIntensity));
+        gradient.addColorStop(0.5, this.hexToRgba(equip.color, glowIntensity * 0.5));
+        gradient.addColorStop(1, this.hexToRgba(equip.color, 0));
+        this.ctx.fillStyle = gradient;
+        this.ctx.beginPath();
+        this.ctx.arc(screen.x, screen.y, glowSize, 0, Math.PI * 2);
+        this.ctx.fill();
+      }
+    }
+
+    if (player.isInvincible && player.isInvincible()) {
+      const pulseSize = size * (1.2 + Math.sin(time * 8) * 0.15);
+      this.ctx.strokeStyle = `rgba(255, 215, 0, ${0.6 + Math.sin(time * 8) * 0.3})`;
+      this.ctx.lineWidth = 3;
+      this.ctx.beginPath();
+      this.ctx.arc(screen.x, screen.y, pulseSize, 0, Math.PI * 2);
+      this.ctx.stroke();
     }
 
     this.ctx.save();
@@ -586,7 +629,13 @@ export class Renderer {
     if (darknessRatio < 0.1) return;
 
     const screen = this.worldToScreen(player.x, player.y);
-    const lightRadius = 200 - darknessRatio * 80;
+    const lightMultiplier = player.getLightRadiusMultiplier ? player.getLightRadiusMultiplier() : 1;
+    const baseLightRadius = 200 - darknessRatio * 80;
+    const lightRadius = Math.min(this.canvas.width, baseLightRadius * lightMultiplier);
+
+    if (lightMultiplier >= 100) {
+      return;
+    }
 
     const gradient = this.ctx.createRadialGradient(
       screen.x, screen.y, 0,
@@ -598,5 +647,11 @@ export class Renderer {
 
     this.ctx.fillStyle = gradient;
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+  }
+
+  hexToRgba(hex, alpha) {
+    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    if (!result) return `rgba(255, 255, 255, ${alpha})`;
+    return `rgba(${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}, ${alpha})`;
   }
 }

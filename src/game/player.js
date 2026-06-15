@@ -1,4 +1,4 @@
-import { TILE_SIZE, WORLD_WIDTH, SURFACE_Y, UPGRADE_DEFS, TILE_TYPES } from './constants.js';
+import { TILE_SIZE, WORLD_WIDTH, SURFACE_Y, UPGRADE_DEFS, TILE_TYPES, TEMP_EQUIPMENT_TYPES, TEMP_EQUIPMENT_DURABILITY_TYPE } from './constants.js';
 
 export class Player {
   constructor(startX, startY) {
@@ -60,6 +60,183 @@ export class Player {
     this.damageFlash = 0;
     this.diggingTarget = null;
     this.diggingProgress = 0;
+
+    this.activeTempEquipment = {};
+    this._tempEquipEffectsDirty = true;
+    this._cachedEffects = null;
+  }
+
+  equipTempEquipment(equipment) {
+    const type = equipment.type;
+    const existing = this.activeTempEquipment[type];
+    if (existing) {
+      this.activeTempEquipment[type] = {
+        ...equipment,
+        remainingDurability: equipment.durability,
+        stacked: true,
+        prevEquipment: existing
+      };
+    } else {
+      this.activeTempEquipment[type] = {
+        ...equipment,
+        remainingDurability: equipment.durability
+      };
+    }
+    this._tempEquipEffectsDirty = true;
+    return true;
+  }
+
+  getActiveEquipment() {
+    return Object.values(this.activeTempEquipment).filter(e => e.remainingDurability > 0);
+  }
+
+  _recalculateTempEffects() {
+    const effects = {
+      drillPowerBonus: 0,
+      digSpeedMultiplier: 1,
+      speedMultiplier: 1,
+      fuelConsumptionMultiplier: 1,
+      damageReductionBonus: 0,
+      poisonImmune: false,
+      lavaImmune: false,
+      heatDamageReduction: 0,
+      invincibility: false,
+      shieldCharges: 0,
+      lightRadiusMultiplier: 1
+    };
+
+    for (const equip of this.getActiveEquipment()) {
+      const e = equip.effects || {};
+      if (e.drillPowerBonus) effects.drillPowerBonus += e.drillPowerBonus;
+      if (e.digSpeedMultiplier) effects.digSpeedMultiplier = Math.max(effects.digSpeedMultiplier, e.digSpeedMultiplier);
+      if (e.speedMultiplier) effects.speedMultiplier = Math.max(effects.speedMultiplier, e.speedMultiplier);
+      if (e.fuelConsumptionMultiplier) effects.fuelConsumptionMultiplier = Math.min(effects.fuelConsumptionMultiplier, e.fuelConsumptionMultiplier);
+      if (e.damageReductionBonus) effects.damageReductionBonus = Math.min(0.95, effects.damageReductionBonus + e.damageReductionBonus);
+      if (e.poisonImmune) effects.poisonImmune = true;
+      if (e.lavaImmune) effects.lavaImmune = true;
+      if (e.heatDamageReduction) effects.heatDamageReduction = Math.min(1, effects.heatDamageReduction + e.heatDamageReduction);
+      if (e.invincibility) effects.invincibility = true;
+      if (e.shieldCharges) effects.shieldCharges += e.shieldCharges;
+      if (e.lightRadiusMultiplier) effects.lightRadiusMultiplier = Math.max(effects.lightRadiusMultiplier, e.lightRadiusMultiplier);
+    }
+
+    this._cachedEffects = effects;
+    this._tempEquipEffectsDirty = false;
+  }
+
+  getTempEffects() {
+    if (this._tempEquipEffectsDirty || !this._cachedEffects) {
+      this._recalculateTempEffects();
+    }
+    return this._cachedEffects;
+  }
+
+  getEffectiveDrillPower() {
+    const base = 1 + this.upgrades.drill;
+    return base + this.getTempEffects().drillPowerBonus;
+  }
+
+  getEffectiveSpeed() {
+    const base = 3 + this.upgrades.engine * 0.6;
+    return base * this.getTempEffects().speedMultiplier;
+  }
+
+  getEffectiveFuelConsumption() {
+    const base = 0.03 - this.upgrades.engine * 0.004;
+    return Math.max(0, base * this.getTempEffects().fuelConsumptionMultiplier);
+  }
+
+  getEffectiveDamageReduction() {
+    const base = this.upgrades.armor * 0.1;
+    return Math.min(0.95, base + this.getTempEffects().damageReductionBonus);
+  }
+
+  isPoisonImmune() {
+    return this.getTempEffects().poisonImmune;
+  }
+
+  isLavaImmune() {
+    return this.getTempEffects().lavaImmune;
+  }
+
+  isInvincible() {
+    return this.getTempEffects().invincibility;
+  }
+
+  getLightRadiusMultiplier() {
+    return this.getTempEffects().lightRadiusMultiplier;
+  }
+
+  updateTempEquipment(dt) {
+    let expired = [];
+    let changed = false;
+
+    for (const type of Object.keys(this.activeTempEquipment)) {
+      const equip = this.activeTempEquipment[type];
+      if (!equip) continue;
+
+      if (equip.durabilityType === TEMP_EQUIPMENT_DURABILITY_TYPE.TIME) {
+        equip.remainingDurability -= dt;
+        changed = true;
+      }
+
+      if (equip.remainingDurability <= 0) {
+        expired.push(equip);
+        if (equip.prevEquipment) {
+          this.activeTempEquipment[type] = equip.prevEquipment;
+        } else {
+          delete this.activeTempEquipment[type];
+        }
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      this._tempEquipEffectsDirty = true;
+    }
+
+    return expired;
+  }
+
+  consumeDrillUse() {
+    const drill = this.activeTempEquipment[TEMP_EQUIPMENT_TYPES.DRILL];
+    if (drill && drill.durabilityType === TEMP_EQUIPMENT_DURABILITY_TYPE.USES) {
+      drill.remainingDurability--;
+      if (drill.remainingDurability <= 0) {
+        const expired = drill;
+        if (drill.prevEquipment) {
+          this.activeTempEquipment[TEMP_EQUIPMENT_TYPES.DRILL] = drill.prevEquipment;
+        } else {
+          delete this.activeTempEquipment[TEMP_EQUIPMENT_TYPES.DRILL];
+        }
+        this._tempEquipEffectsDirty = true;
+        return { expired, justExpired: true };
+      }
+      this._tempEquipEffectsDirty = true;
+      return { expired: null, justExpired: false, remaining: drill.remainingDurability };
+    }
+    return { expired: null, justExpired: false };
+  }
+
+  consumeShieldCharge() {
+    const shield = this.activeTempEquipment[TEMP_EQUIPMENT_TYPES.SHIELD];
+    if (shield && shield.effects && shield.effects.shieldCharges) {
+      if (!shield.currentCharges) shield.currentCharges = shield.effects.shieldCharges;
+      shield.currentCharges--;
+      if (shield.currentCharges <= 0) {
+        const expired = shield;
+        if (shield.prevEquipment) {
+          this.activeTempEquipment[TEMP_EQUIPMENT_TYPES.SHIELD] = shield.prevEquipment;
+        } else {
+          delete this.activeTempEquipment[TEMP_EQUIPMENT_TYPES.SHIELD];
+        }
+        this._tempEquipEffectsDirty = true;
+        return { blocked: true, expired, justExpired: true };
+      }
+      this._tempEquipEffectsDirty = true;
+      return { blocked: true, expired: null, justExpired: false, remaining: shield.currentCharges };
+    }
+    return { blocked: false };
   }
 
   applyUpgrades() {
@@ -141,7 +318,18 @@ export class Player {
   }
 
   takeDamage(amount) {
-    const reduced = amount * (1 - this.damageReduction);
+    if (this.isInvincible()) {
+      this.damageFlash = 0.3;
+      return 0;
+    }
+
+    const shieldResult = this.consumeShieldCharge();
+    if (shieldResult.blocked) {
+      this.damageFlash = 0.3;
+      return 0;
+    }
+
+    const reduced = amount * (1 - this.getEffectiveDamageReduction());
     this.health -= reduced;
     this.damageFlash = 0.5;
     if (this.health < 0) this.health = 0;
@@ -149,9 +337,11 @@ export class Player {
   }
 
   addHeat(amount) {
-    this.heat += amount;
+    const heatReduction = this.getTempEffects().heatDamageReduction;
+    const actualAmount = amount * (1 - heatReduction);
+    this.heat += actualAmount;
     if (this.heat > this.maxHeat) {
-      const overflow = this.heat - this.maxHeat;
+      const overflow = (this.heat - this.maxHeat) * (1 - heatReduction);
       this.takeDamage(overflow * 0.5);
       this.heat = this.maxHeat;
     }
@@ -201,7 +391,7 @@ export class Player {
       }
     }
 
-    const moveSpeed = this.speed * dt * 60;
+    const moveSpeed = this.getEffectiveSpeed() * dt * 60;
     const newX = this.x + moveX * moveSpeed;
     const newY = this.y + moveY * moveSpeed;
 
@@ -218,7 +408,7 @@ export class Player {
     const isUnderground = this.tileY >= SURFACE_Y;
 
     if (this.moving) {
-      this.fuel -= this.fuelConsumption * dt * 60;
+      this.fuel -= this.getEffectiveFuelConsumption() * dt * 60;
     }
 
     if (isUnderground) {
@@ -263,8 +453,10 @@ export class Player {
         const tile = world.getTile(tx, ty);
         if (world.isSolid(tx, ty)) {
           if (tile === TILE_TYPES.LAVA) {
-            this.takeDamage(2);
-            this.addHeat(5);
+            if (!this.isLavaImmune()) {
+              this.takeDamage(2);
+              this.addHeat(5);
+            }
           }
           return true;
         }
